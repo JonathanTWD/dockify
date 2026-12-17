@@ -1,11 +1,13 @@
 {
   "name": "dockify",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "A Claude Code skill that quizzes you on the project you are working on.",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "node --test \"tests/**/*.test.mjs\"",
     "check": "node --check skills/dockify/scripts/scan.mjs && node --check skills/dockify/scripts/validate.mjs && node --check skills/dockify/scripts/render.mjs"

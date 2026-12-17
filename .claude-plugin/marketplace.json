@@ -1,17 +1,19 @@
 {
   "name": "dockify",
   "owner": {
-    "name": "JonathanTWD"
+    "name": "JonathanTWD",
+    "url": "https://github.com/JonathanTWD"
   },
   "metadata": {
-    "description": "Dockify: quiz yourself on the project you are working on."
+    "description": "Dockify: quiz yourself on the project you are working on.",
+    "version": "0.1.1"
   },
   "plugins": [
     {
       "name": "dockify",
       "source": "./",
       "description": "Quiz yourself on the project you are working on: a multiple-choice HTML test checked against the code.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "license": "MIT",
       "keywords": [
         "quiz",
@@ -19,7 +21,12 @@
         "code-comprehension",
         "skill"
       ],
-      "category": "development"
+      "category": "development",
+      "author": {
+        "name": "JonathanTWD",
+        "url": "https://github.com/JonathanTWD"
+      },
+      "homepage": "https://github.com/JonathanTWD/dockify"
     }
   ]
 }
