@@ -3,6 +3,9 @@
   "owner": {
     "name": "JonathanTWD"
   },
+  "metadata": {
+    "description": "Dockify: quiz yourself on the project you are working on."
+  },
   "plugins": [
     {
       "name": "dockify",
@@ -10,7 +13,12 @@
       "description": "Quiz yourself on the project you are working on: a multiple-choice HTML test checked against the code.",
       "version": "0.1.0",
       "license": "MIT",
-      "keywords": ["quiz", "onboarding", "code-comprehension", "skill"],
+      "keywords": [
+        "quiz",
+        "onboarding",
+        "code-comprehension",
+        "skill"
+      ],
       "category": "development"
     }
   ]

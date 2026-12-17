@@ -2,5 +2,10 @@
   "name": "dockify",
   "version": "0.1.0",
   "description": "Quiz yourself on the project you are working on: a multiple-choice HTML test checked against the code.",
-  "license": "MIT"
+  "license": "MIT",
+  "author": {
+    "name": "JonathanTWD",
+    "url": "https://github.com/JonathanTWD"
+  },
+  "repository": "https://github.com/JonathanTWD/dockify"
 }
