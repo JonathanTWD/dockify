@@ -79,3 +79,7 @@ npm run check   # syntax check of the scripts
 ```
 
 The test UI is `skills/dockify/assets/quiz.html` (vanilla HTML, CSS and JS).
+
+## License
+
+[MIT](LICENSE)

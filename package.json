@@ -2,6 +2,7 @@
   "name": "dockify",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "A Claude Code skill that quizzes you on the project you are working on.",
   "type": "module",
   "engines": { "node": ">=18" },
