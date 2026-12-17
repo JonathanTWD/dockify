@@ -58,7 +58,9 @@ several parts of the code.
 1. **The code proves it.** The correct answer follows from the cited lines. No facts from memory about
    libraries or "how projects usually work". If the code is ambiguous, do not ask.
 2. **Exactly one defensible answer.** Every wrong option is wrong *according to the code*, not just
-   less good.
+   less good: its `why` points at what the code does instead ("the code does not say so" is not
+   enough). When behaviour is decided in more than one layer (config, permissions, middleware, a hook,
+   the code itself), check them all, or ask about one layer by name.
 3. **No trivia.** Never ask for a line number, a file name or a variable name to recall, or anything
    answerable by reading identifiers. Ask what the thing does, why, or what happens.
 4. **Plausible distractors.** Wrong options are real misreadings: the behaviour of a neighbouring

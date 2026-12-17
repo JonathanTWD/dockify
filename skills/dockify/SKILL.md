@@ -54,6 +54,8 @@ reference.
   findings, not file dumps.
 - Each Researcher reads docs and manifests first, then follows the entry points (main, CLI, routes,
   handlers, jobs) into the code.
+- Read-only subagents cannot write files, so they return their report as their answer. Keep `map.md`
+  condensed: one line per fact with its reference, no prose. Examiners open the code anyway.
 
 Merge their answers into `map.md` with these sections, each bullet with references:
 
@@ -94,9 +96,12 @@ Run Examiners in parallel, one per one or two areas (quick: 2–3 Examiners, cer
 - its objectives from `plan.md` and the matching sections of `map.md`;
 - `SKILL_DIR/reference/question-guide.md` (format and quality rules; tell it to read it first);
 - the language, the mode, `scan.json` path and the safety rule;
-- the output file `.dockify/work/questions/<area>.json`.
+- the output file `.dockify/work/questions/<area>.json`;
+- the one-line objectives of the other Examiners, so two of them do not test the same fact (the
+  validator only catches near-identical wording, not the same fact asked twice).
 
-Examiners must open the code they cite and write each answer from it, not from `map.md` alone.
+Examiners must open the code they cite and write each answer from it, not from `map.md` alone, and run
+the `--draft` check below on their own file before they answer.
 
 Then run the deterministic checks and fix every error (send it back to the Examiner, or fix it
 yourself when it is mechanical):
@@ -108,8 +113,10 @@ node "SKILL_DIR/scripts/validate.mjs" .dockify/work/questions --scan .dockify/wo
 ## 5. Review (Reviewer subagents)
 
 Reviewers have not seen the Examiners' reasoning: give them only the question files, the repo, `scan.json`
-and `question-guide.md`. For cert, split the questions among two or three Reviewers. Each Reviewer opens
-every cited source and returns a verdict per question:
+and `question-guide.md`. Start reviewing a file as soon as its Examiner is done; do not wait for all of
+them. Use one Reviewer per one or two question files (quick: 1–2, cert: 2–4). Each Reviewer opens every
+cited source and returns a verdict per question. Tell it to also compare against the other question
+files for repeated facts:
 
 - `accept`, or `reject` with concrete, fixable reasons that quote the code;
 - reject when the correct answer is not proven by the code, another option is also defensible, an
@@ -118,7 +125,9 @@ every cited source and returns a verdict per question:
 
 Send rejected questions back to their Examiner with the reasons (at most two rounds per question), then
 review the fixes again. Drop what still fails. If dropping leaves the test under the mode's minimum,
-write replacements for the weakest-covered areas and review them too.
+write replacements for the weakest-covered areas and review them too. If more questions survive than
+the mode's maximum, drop the weakest first: the most guessable, closest to trivia, or overlapping
+another question, while keeping the area split and the share of hard questions.
 
 ## 6. Build and deliver
 
