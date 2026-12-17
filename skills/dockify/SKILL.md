@@ -56,22 +56,23 @@ changed files (hotspots) and folder sizes. Use the totals to size the work below
 
 ## 2. Research (Researcher subagents)
 
-Goal: `.dockify/work/map.md`, a faithful map of the project where every claim has a `path:start-end`
-reference.
+Goal: a faithful map of the project where every claim has a `path:start-end` reference, in
+`.dockify/work/map-<part>.md` (one file per Researcher, or `map.md` with a single one).
 
 - **Cost.** Under ~15k lines: one Researcher. Up to ~60k: two in parallel. Larger: three, each owning a
   part of `folders` in `scan.json`. With a focus folder, spend most of the effort there but still map the
   rest briefly.
-- Use read-only subagents (the `Explore` type when available). Give each one: the repo path, the path of
-  `scan.json`, its part of the project, the safety rule above, and the output format below. Ask for
-  findings, not file dumps.
+- Give each one: the repo path, the path of `scan.json`, its part of the project, the safety rule above,
+  the sections below and its output file. Ask for findings, not file dumps. **Cost.** Use a subagent
+  that can write files and tell it to write ONLY its map file and change nothing else: copying a long
+  report from a read-only subagent into a file costs you the whole report again in output tokens.
 - Each Researcher reads docs and manifests first, then follows the entry points (main, CLI, routes,
   handlers, jobs) into the code. **Cost.** It skims large files (search, then read the relevant ranges)
   instead of reading every file whole.
-- Read-only subagents cannot write files, so they return their report as their answer. Keep `map.md`
-  condensed: one line per fact with its reference, no prose. Examiners open the code anyway.
+- Keep maps condensed: one line per fact with its reference, no prose. Examiners open the code anyway.
+  The Researcher replies with one line (file written, fact count), not the report.
 
-Merge their answers into `map.md` with these sections, each bullet with references:
+Each map file has these sections, each bullet with references:
 
 1. **Purpose and domain**: what the project does, for whom, key domain concepts and terms.
 2. **Architecture**: main parts, their responsibilities, how they talk to each other, data stores.
@@ -107,16 +108,20 @@ will drop some.
 
 Run Examiners in parallel, one per one or two areas (quick: 2–3 Examiners, cert: 4–6). Give each:
 
-- its objectives from `plan.md` and the matching sections of `map.md`;
+- its objectives from `plan.md` and the paths of the map files;
 - `SKILL_DIR/reference/question-guide.md` (format and quality rules; tell it to read it first);
 - the language, the mode, `scan.json` path and the safety rule;
 - the output file `.dockify/work/questions/<area>.json`;
 - the one-line objectives of the other Examiners, so two of them do not test the same fact (the
   validator only catches near-identical wording, not the same fact asked twice).
 
-Examiners must open the code they cite and write each answer from it, not from `map.md` alone, and run
-the `--draft` check below on their own file before they answer. **Cost.** They read the ranges `map.md`
+Examiners must open the code they cite and write each answer from it, not from the map alone, and run
+the `--draft` check below on their own file before they answer. **Cost.** They read the ranges the map
 points to (with some lines around them), not whole files, unless a question needs more.
+
+Tell Examiners to write their file early and keep it updated. If one stops early (a usage limit, an
+error), run the `--draft` check on what it left before doing anything else: a complete file only needs
+review, and only missing objectives need a new Examiner.
 
 Then run the deterministic checks and fix every error (send it back to the Examiner, or fix it
 yourself when it is mechanical):
@@ -155,13 +160,14 @@ another question, while keeping the area split and the share of hard questions.
 ## 6. Build and deliver
 
 ```bash
-node "SKILL_DIR/scripts/validate.mjs" .dockify/work/questions --scan .dockify/work/scan.json --mode <mode> --language <lang> --model "<your model id>" --effort "<effort or unknown>" --out .dockify/work/quiz.json
+node "SKILL_DIR/scripts/validate.mjs" .dockify/work/questions --scan .dockify/work/scan.json --mode <mode> --language <lang> --model "<your model id>" --effort "<effort or unknown>" --project "<product name>" --out .dockify/work/quiz.json
 node "SKILL_DIR/scripts/render.mjs" .dockify/work/quiz.json --out .dockify/quiz-<mode>-<YYYY-MM-DD>.html
 ```
 
 `--model` is the model that wrote the questions (the Examiners'; its exact id) and `--effort` the reasoning effort if you know
 it; both are shown in the HTML because test quality depends on them. The validation must pass with zero
-errors before rendering; read the warnings and fix the ones that matter.
+errors before rendering; read the warnings and fix the ones that matter. `--project` is the product name
+from the README (the folder name is used when it is left out, and folders are often named differently).
 
 Reply to the user with: the path of the HTML (it opens in any browser, works offline), the number of
 questions per area, how many were dropped in review, and anything you could not cover (for example an

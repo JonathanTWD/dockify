@@ -44,9 +44,9 @@ The test lands in `.dockify/quiz-<mode>-<date>.html`. Open it in any browser. `.
 **The model matters.** Questions are only as good as the model and reasoning effort that write and review
 them; both are printed on the test's first screen. Use your strongest model for cert tests.
 
-**Cost.** Each run starts several subagents that read your code. Expect roughly 0.8M tokens for a quick
-test on a small project and about twice that for cert, part of it on a cheaper model (Researchers and
-Reviewers run on Sonnet when you are on Opus). Larger projects cost more.
+**Cost.** Each run starts several subagents that read your code. Measured: about 1.8M tokens for a cert
+test on a ~60k-line project, more than half of them on a cheaper model (Researchers and
+Reviewers run on Sonnet when you are on Opus). A quick test on a small project costs well under half.
 
 ## How it works
 

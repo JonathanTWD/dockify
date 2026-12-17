@@ -189,7 +189,7 @@ function main() {
   if (errorCount === 0 && args.out) {
     const quizJson = {
       meta: {
-        project: scan.project,
+        project: typeof args.project === "string" && args.project.trim() ? args.project.trim() : scan.project,
         commit: scan.git?.commit,
         branch: scan.git?.branch,
         remote: scan.git?.remote,
