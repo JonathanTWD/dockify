@@ -161,13 +161,18 @@ another question, while keeping the area split and the share of hard questions.
 
 ```bash
 node "SKILL_DIR/scripts/validate.mjs" .dockify/work/questions --scan .dockify/work/scan.json --mode <mode> --language <lang> --model "<your model id>" --effort "<effort or unknown>" --project "<product name>" --out .dockify/work/quiz.json
-node "SKILL_DIR/scripts/render.mjs" .dockify/work/quiz.json --out .dockify/quiz-<mode>-<YYYY-MM-DD>.html
+node "SKILL_DIR/scripts/render.mjs" .dockify/work/quiz.json --out .dockify/quiz-<mode>-<YYYY-MM-DD>.html --open
 ```
 
 `--model` is the model that wrote the questions (the Examiners'; its exact id) and `--effort` the reasoning effort if you know
 it; both are shown in the HTML because test quality depends on them. The validation must pass with zero
 errors before rendering; read the warnings and fix the ones that matter. `--project` is the product name
 from the README (the folder name is used when it is left out, and folders are often named differently).
+
+**Always hand the test to the user so they can take it right away.** `--open` opens it in their default
+browser. If you also have a tool that sends or shows files to the user (for example in a desktop or
+mobile app), send the HTML with it too. If neither works (a remote or headless session), say so and
+give the full path.
 
 Reply to the user with: the path of the HTML (it opens in any browser, works offline), the number of
 questions per area, how many were dropped in review, and anything you could not cover (for example an

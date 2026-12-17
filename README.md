@@ -38,15 +38,28 @@ Inside the project, in Claude Code:
 /dockify cert en src/payments   certification test focused on a folder
 ```
 
-The test lands in `.dockify/quiz-<mode>-<date>.html`. Open it in any browser. `.dockify/` is added to
-`.git/info/exclude`, so it never ends up in a commit.
+When it finishes, Claude opens the test for you. It is saved in `.dockify/quiz-<mode>-<date>.html` and
+works in any browser. `.dockify/` is added to `.git/info/exclude`, so it never ends up in a commit.
 
-**The model matters.** Questions are only as good as the model and reasoning effort that write and review
-them; both are printed on the test's first screen. Use your strongest model for cert tests.
+**The model matters.** Questions are only as good as the model and reasoning effort that write them;
+both are printed on the test's first screen.
 
-**Cost.** Each run starts several subagents that read your code. Measured: about 1.8M tokens for a cert
-test on a ~60k-line project, more than half of them on a cheaper model (Researchers and
-Reviewers run on Sonnet when you are on Opus). A quick test on a small project costs well under half.
+| Mode | Recommended | Cheaper |
+|---|---|---|
+| quick | Sonnet, effort high, or Opus, effort medium | Sonnet, effort medium |
+| cert | Opus, effort high | Opus, effort medium |
+
+## Tested on
+
+| Project | Size | Mode | Result | Tokens | Time |
+|---|---|---|---|---|---|
+| Dockify v1 (TypeScript monorepo) | ~7k lines | quick | 30 questions; 6 of 32 fixed after review | ~1.45M, all Opus (before the cost rules) | ~12 min |
+| Tablaria (NestJS + React + Prisma) | ~61k lines | cert | 60 questions; 5 of 63 fixed after review | ~1.8M, ~60% on Sonnet | ~25 min |
+
+The Reviewers caught real mistakes in both runs, such as a "correct" answer that ignored a permissions
+rule in another config file, and an optimistic update that would throw rather than patch. A cert test
+on a large project uses a good share of a 5-hour usage window, so run it when you are not busy with
+other heavy work.
 
 ## How it works
 

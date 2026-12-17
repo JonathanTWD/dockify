@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Last step of the Dockify skill: turns a validated quiz.json into one self-contained HTML file.
 //
-//   node render.mjs <quiz.json> [--out <file.html>]
+//   node render.mjs <quiz.json> [--out <file.html>] [--open]
 //
 // The HTML has no dependencies and works offline. Default out: quiz-<project>-<mode>-<date>.html next
-// to quiz.json.
+// to quiz.json. --open opens it in the default browser.
+import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,11 +24,24 @@ export function renderHtml(quiz, template = readFileSync(TEMPLATE, "utf8")) {
   return template.replace(PLACEHOLDER, () => json);
 }
 
+/** Opens a file in the default browser without a shell. Never fails the run: it only reports. */
+function openInBrowser(file) {
+  const [cmd, cmdArgs] =
+    process.platform === "win32" ? ["explorer.exe", [file]] : [process.platform === "darwin" ? "open" : "xdg-open", [file]];
+  try {
+    const child = spawn(cmd, cmdArgs, { detached: true, stdio: "ignore" });
+    child.on("error", () => console.log("Could not open a browser here; open the file above by hand."));
+    child.unref();
+  } catch {
+    console.log("Could not open a browser here; open the file above by hand.");
+  }
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const input = args._[0];
   if (!input) {
-    console.error("Usage: node render.mjs <quiz.json> [--out file.html]");
+    console.error("Usage: node render.mjs <quiz.json> [--out file.html] [--open]");
     process.exit(2);
   }
   const quiz = readJson(input);
@@ -46,6 +60,7 @@ function main() {
   writeFileSync(out, renderHtml(quiz));
   console.log(`✔ ${quiz.questions.length} questions → ${out}`);
   console.log(pathToFileURL(out).href);
+  if (args.open) openInBrowser(out);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
