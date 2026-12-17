@@ -13,6 +13,12 @@ Every answer is checked against the code and links to the `file:lines` that prov
 - Works offline, no server, no account. Nothing leaves your machine except what your Claude Code session
   already sends to the model.
 
+## Try it
+
+**[Take a sample test on Koa](https://jonathantwd.github.io/dockify/demo/koa-quick.html)**: 28 questions
+about the [Koa](https://github.com/koajs/koa) web framework (commit `ce96ec4`), made with `/dockify quick en`.
+No install needed; the file is also in [`demo/`](demo/koa-quick.html).
+
 ## Install
 
 As a Claude Code plugin:

@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dockify</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
+    --accent: #2f5bd3; --accent-soft: #e8eefc; --ok: #1f7a4d; --ok-soft: #e3f3ea; --bad: #b3261e;
+    --bad-soft: #fbe7e5; --flag: #a15c00; --code: #f0f0ec; --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --panel: #1d1d1b; --text: #ececea; --muted: #a3a39d; --line: #33332f;
+      --accent: #7c9cf5; --accent-soft: #1f2a47; --ok: #5fc58f; --ok-soft: #173326; --bad: #f08a80;
+      --bad-soft: #3d1c19; --flag: #f0b45a; --code: #2a2a27;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 64px; }
+  header.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  header.top h1 { font-size: 18px; margin: 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+  h2 { font-size: 22px; margin: 0 0 8px; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 16px 0; font-size: 14px; }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+  .choice { text-align: left; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; }
+  .choice strong { display: block; margin-bottom: 4px; }
+  .choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  button { font: inherit; }
+  .btn { padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:focus-visible, .choice:focus-visible, .option:focus-within, .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--code); color: var(--muted); }
+  .progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-bottom: 20px; }
+  .progress > div { height: 100%; background: var(--accent); transition: width .2s ease; }
+  .question { font-size: 18px; white-space: pre-wrap; margin: 4px 0 20px; }
+  .options { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+  .option { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+  .option:hover { border-color: var(--accent); }
+  .option input { margin-top: 5px; accent-color: var(--accent); }
+  .option .key { font-weight: 600; color: var(--muted); min-width: 1.2em; }
+  .option .body { flex: 1; white-space: pre-wrap; }
+  .option.correct { border-color: var(--ok); background: var(--ok-soft); }
+  .option.wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .option.locked { cursor: default; }
+  .why { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); white-space: pre-wrap; }
+  .feedback { margin-top: 16px; padding: 14px 16px; border-radius: var(--radius); background: var(--code); }
+  .feedback h3 { margin: 0 0 6px; font-size: 16px; }
+  .feedback.ok h3 { color: var(--ok); } .feedback.bad h3 { color: var(--bad); }
+  .sources { margin-top: 10px; font-size: 14px; }
+  .sources a, .sources span { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+  .actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  .actions .group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .flag[aria-pressed="true"] { color: var(--flag); border-color: var(--flag); }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 12px; border-radius: 8px; overflow-x: auto; white-space: pre; font-size: 14px; }
+  pre code { background: none; padding: 0; }
+  details.grid { margin-top: 20px; }
+  details.grid summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; margin-top: 10px; }
+  .cell { padding: 6px 0; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font-size: 13px; }
+  .cell.answered { background: var(--accent-soft); border-color: var(--accent); }
+  .cell.flagged { box-shadow: inset 0 -3px 0 var(--flag); }
+  .cell.current { outline: 2px solid var(--text); }
+  .cell.ok { background: var(--ok-soft); border-color: var(--ok); } .cell.bad { background: var(--bad-soft); border-color: var(--bad); }
+  .score { font-size: 44px; font-weight: 700; margin: 4px 0; }
+  .verdict.pass { color: var(--ok); } .verdict.fail { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+  td, th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .meter { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; min-width: 80px; }
+  .meter > div { height: 100%; }
+  .review { margin-top: 24px; display: grid; gap: 12px; }
+  .review article { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .review article.bad { border-left: 4px solid var(--bad); } .review article.ok { border-left: 4px solid var(--ok); }
+  .review p { margin: 6px 0; }
+  .kbd { font-size: 12px; color: var(--muted); }
+  @media (max-width: 560px) { .choices { grid-template-columns: 1fr; } .panel { padding: 18px; } .score { font-size: 36px; } }
+  @media (prefers-reduced-motion: reduce) { .progress > div { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1 id="title">Dockify</h1>
+    <span class="muted" id="clock" aria-live="off"></span>
+  </header>
+  <div id="app" class="panel" aria-live="polite"></div>
+</main>
+<script type="application/json" id="dockify-data">{"meta":{"project":"Koa","commit":"ce96ec4e46ae47ea0fde3b05f78db4706a0da623","branch":"master","remote":"https://github.com/koajs/koa","dirty":false,"mode":"quick","model":"claude-opus-5-5","effort":"unknown","language":"en","generatedAt":"2026-12-17T14:31:19.503Z"},"questions":[{"id":"q1","area":"flows","difficulty":"easy","question":"What does `app.listen(3000)` return?","options":[{"text":"A new `http` server running `app.callback()`, already listening","correct":true,"why":"`listen(...args)` is `http.createServer(this.callback())` followed by `server.listen(...args)`, and the server is returned."},{"text":"The app itself, so that calls can be chained","correct":false,"why":"Chaining by returning `this` is what `app.use()` does; `listen` returns the server from `server.listen(...)`."},{"text":"A Promise that resolves once the port is bound","correct":false,"why":"No Promise is created: the value of `server.listen(...)`, the http server, is returned directly."},{"text":"One shared server kept on the app, created on the first call","correct":false,"why":"Nothing is stored on the app: every call runs `http.createServer(...)` again."}],"explanation":"`app.listen` is a thin shorthand: it builds an `http` server around `this.callback()` and forwards all arguments to `server.listen`, returning the server.","sources":[{"path":"lib/application.js","start":134,"end":138}]},{"id":"q2","area":"flows","difficulty":"medium","question":"An app has a single middleware that only logs the request and calls `await next()`. It never sets a status or a body. What does an HTTP/1.1 client receive?","options":[{"text":"Status 404 with the plain-text body `Not Found`","correct":true,"why":"`handleRequest` sets `res.statusCode = 404` before the middleware; `respond` then finds no body and sends `ctx.message` (the status text) as `text`."},{"text":"Status 200 with an empty body","correct":false,"why":"Status only becomes 200 when a non-null body is assigned; the default set before the middleware runs is 404."},{"text":"Status 204 with no body","correct":false,"why":"204 is set by the body setter when `ctx.body = null` is assigned; here the body is never assigned."},{"text":"Status 500, because finishing without a response is treated as an error","correct":false,"why":"The middleware promise resolves, so `respond` runs; no error path is taken."}],"explanation":"Koa defaults every response to 404 before running middleware. With no body, `respond` writes the status message (or the code as a string on HTTP/2) with type `text`.","sources":[{"path":"lib/application.js","start":219,"end":228},{"path":"lib/application.js","start":322,"end":340}]},{"id":"q3","area":"flows","difficulty":"medium","question":"A middleware sets `ctx.respond = false` and `ctx.body = 'hi'`, and never touches `ctx.res`. What happens after the middleware chain resolves?","options":[{"text":"Koa writes nothing and does not end the response; it stays open unless code ends `ctx.res` itself","correct":true,"why":"`respond(ctx)` returns on its first line when `ctx.respond === false`, before any `res.end()`."},{"text":"Koa still sends `hi`, because `respond = false` only skips the default 404 body","correct":false,"why":"The bypass check is the first statement of `respond`; the body-writing branches are never reached."},{"text":"Koa ends the response with an empty body so the socket is not left open","correct":false,"why":"The early return happens before the `!ctx.writable` check and every `res.end()` call."},{"text":"Koa throws, because a body was set while `respond` is false","correct":false,"why":"No check compares `ctx.body` with `ctx.respond`; `respond` simply returns."}],"explanation":"`ctx.respond = false` is the escape hatch for writing to the raw Node response: Koa's `respond` helper returns immediately, so the body set on `ctx` is ignored.","sources":[{"path":"lib/application.js","start":296,"end":302}]},{"id":"q4","area":"flows","difficulty":"hard","question":"A middleware sets `ctx.set('X-Request-Id', id)` and then throws `new Error('db down')`. Nothing catches it and the app has no `'error'` listener of its own. What does the client receive?","options":[{"text":"500 with body `Internal Server Error`, and the `X-Request-Id` header removed","correct":true,"why":"`ctx.onerror` removes every header, sets status 500 (no `err.status`), and sends the status text because `err.expose` is not set."},{"text":"500 with body `db down`, and `X-Request-Id` kept","correct":false,"why":"The message is sent only when `err.expose` is true, and all headers are removed before the error response is written."},{"text":"500 with body `Internal Server Error`, and `X-Request-Id` kept","correct":false,"why":"`ctx.onerror` calls `removeHeader` for every name from `getHeaderNames()`; only `err.headers` are set again."},{"text":"The connection is closed with no response, after the error is logged","correct":false,"why":"Headers were not sent yet, so `ctx.onerror` goes on to write a response with `res.end(msg)`."}],"explanation":"The rejected middleware promise reaches `ctx.onerror`, which emits `'error'` on the app (the default `app.onerror` logs it), clears all headers, forces `text`, picks 500 and sends the status text since a plain Error is not exposed.","sources":[{"path":"lib/context.js","start":128,"end":175},{"path":"lib/application.js","start":188,"end":191}]},{"id":"q5","area":"flows","difficulty":"medium","question":"Given these three middleware, registered in this order, what is logged for one request?\n\n```js\napp.use(async (ctx, next) => { console.log('>> one'); await next(); console.log('\u003c\u003c one') })\napp.use(async (ctx, next) => { console.log('>> two'); ctx.body = 'two'; console.log('\u003c\u003c two') })\napp.use(async (ctx, next) => { console.log('>> three'); await next(); console.log('\u003c\u003c three') })\n```","options":[{"text":"`>> one`, `>> two`, `\u003c\u003c two`, `\u003c\u003c one`; the third never runs","correct":true,"why":"The second middleware does not call `next()`, so the third is skipped and control unwinds back to the first."},{"text":"`>> one`, `>> two`, `\u003c\u003c two`, `>> three`, `\u003c\u003c three`, `\u003c\u003c one`","correct":false,"why":"Middleware only runs when the previous one calls `next()`; Koa does not run the rest of the stack automatically."},{"text":"`>> one`, `\u003c\u003c one`, `>> two`, `\u003c\u003c two`","correct":false,"why":"The first middleware awaits `next()`, so `\u003c\u003c one` only logs after the second one has finished."},{"text":"`>> one`, `>> two`, `\u003c\u003c two`, and `\u003c\u003c one` is never logged because the chain was cut","correct":false,"why":"Not calling `next()` only skips downstream middleware; upstream code after `await next()` still resumes."}],"explanation":"The guide's response-middleware example: omitting `next()` responds with `two`, ignores the third and any later middleware, and the stack still unwinds upstream.","sources":[{"path":"docs/guide.md","start":169,"end":193}]},{"id":"q6","area":"flows","difficulty":"medium","question":"A request to host `shop.example` over http carries `Referer: https://evil.example/phish`. A middleware calls `ctx.back('/home')`. Where is the client redirected?","options":[{"text":"To `/home`, with status 302","correct":true,"why":"`back` only follows the referrer if its origin equals `protocol://host` of the request; otherwise it redirects to `alt`, here `/home`."},{"text":"To `https://evil.example/phish`, with status 302","correct":false,"why":"The referrer origin is compared with the request's origin, and a different origin is not followed."},{"text":"To `/`, because a cross-origin referrer always falls back to the root","correct":false,"why":"The fallback is `alt || '/'`; `/` is used only when no `alt` is passed."},{"text":"Nowhere: Koa responds 400 for a cross-origin referrer","correct":false,"why":"`back` never sets an error status; it always ends in `this.redirect(...)`."}],"explanation":"`ctx.back(alt)` guards against open redirects: the Referrer is used only when it is same-origin, else `alt` or `/`, and `redirect` sets 302 unless a redirect status is already set.","sources":[{"path":"lib/response.js","start":406,"end":420},{"path":"lib/response.js","start":370,"end":378}]},{"id":"q7","area":"behaviour","difficulty":"medium","question":"With no Content-Type set yet, a middleware does `ctx.body = 'Total: \u003cb>5\u003c/b>'`. Which content type does Koa give it?","options":[{"text":"Plain text, because the string does not start with `\u003c`","correct":true,"why":"The setter picks `html` only when the string matches `/^\\s*\u003c/`, i.e. starts with `\u003c` after optional whitespace; otherwise `text`."},{"text":"HTML, because the string contains an HTML tag","correct":false,"why":"The test is anchored at the start of the string; a tag in the middle does not count."},{"text":"Binary (`application/octet-stream`), because no type was set","correct":false,"why":"`bin` is used for Buffers and streams; strings always get `html` or `text`."},{"text":"None: Koa leaves Content-Type empty for strings","correct":false,"why":"When no Content-Type exists, the string branch always sets one."}],"explanation":"String bodies are typed by a simple sniff: leading `\u003c` (ignoring whitespace) means HTML, anything else is text. The type is only set when no Content-Type exists yet.","sources":[{"path":"lib/response.js","start":228,"end":240}]},{"id":"q8","area":"behaviour","difficulty":"medium","question":"A middleware explicitly sets `ctx.body = null` and does not set a status or a Content-Type. What does the client get?","options":[{"text":"Status 204 with no body and no Content-Type","correct":true,"why":"Assigning null on a non-empty status sets 204 and removes the entity headers; `respond` then sees an empty status and ends with no body."},{"text":"Status 404 `Not Found`, the same as never setting a body","correct":false,"why":"Assigning null runs the setter, which changes the status to 204; the 404 text is only sent when the body was never set."},{"text":"Status 200 with an empty body","correct":false,"why":"The setter sets 204, not 200, for a null body."},{"text":"Status 200 with the JSON body `null`","correct":false,"why":"The string `null` is used only when the Content-Type is already `application/json`; here none was set."}],"explanation":"The body setter treats `null` as 'no content': it sets status 204 (unless the status is already an empty one) and removes Content-Type, Content-Length and Transfer-Encoding. In `respond`, 204 is an empty status, so the response ends there without a body.","sources":[{"path":"lib/response.js","start":209,"end":226},{"path":"lib/application.js","start":304,"end":312}]},{"id":"q9","area":"behaviour","difficulty":"easy","question":"A handler runs `ctx.status = 201` and then `ctx.body = { id: 1 }`. Which status is sent?","options":[{"text":"201, because a status set explicitly is not overwritten by the body setter","correct":true,"why":"The status setter records `_explicitStatus`, and the body setter only sets 200 when `!this._explicitStatus`."},{"text":"200, because assigning a body always sets status 200","correct":false,"why":"The body setter checks `_explicitStatus` before setting 200."},{"text":"204, because an object body is serialised later, not at assignment","correct":false,"why":"204 comes only from a null or undefined body."},{"text":"404, because the default status wins over values set in middleware","correct":false,"why":"404 is only the starting value; the status setter replaces it."}],"explanation":"Status 200 is a default the body setter applies only when no one set a status explicitly, so the order `status` then `body` keeps 201.","sources":[{"path":"lib/response.js","start":133,"end":142},{"path":"lib/response.js","start":228,"end":229}]},{"id":"q10","area":"behaviour","difficulty":"medium","question":"Koa runs behind a load balancer that ends TLS and forwards plain HTTP with `X-Forwarded-Proto: https`. The app was created with `new Koa()` and no options. What is `ctx.protocol`?","options":[{"text":"`http`, because `X-Forwarded-Proto` is ignored unless `app.proxy` is true","correct":true,"why":"The getter returns `https` for an encrypted socket, then returns `http` immediately when `!this.app.proxy`."},{"text":"`https`, taken from `X-Forwarded-Proto`","correct":false,"why":"The header is read only after the `app.proxy` check, which fails with the default `proxy: false`."},{"text":"`https`, because the original request was encrypted","correct":false,"why":"Only `this.socket.encrypted` on Koa's own socket counts, and that socket is plain HTTP."},{"text":"An empty string, because the proxy header conflicts with the socket","correct":false,"why":"The getter always returns `http` or `https`; `http` is its fallback."}],"explanation":"Forwarded headers are trusted only with `app.proxy` enabled (default `false`), so `ctx.protocol` stays `http` and `ctx.secure` is false behind a TLS-ending proxy unless `proxy: true` is set.","sources":[{"path":"lib/request.js","start":422,"end":433},{"path":"lib/application.js","start":95,"end":95}]},{"id":"q11","area":"behaviour","difficulty":"hard","question":"A middleware does `throw { status: 400, message: 'Bad input' }` (a plain object, not an Error). Nothing catches it. What does the client receive?","options":[{"text":"500 with body `Internal Server Error`","correct":true,"why":"`ctx.onerror` replaces the non-Error with `new Error('non-error thrown: ...')`, which has no status or `expose`, so it falls back to 500 and the status text."},{"text":"400 with body `Bad input`","correct":false,"why":"The object is replaced by a new Error before its `status` or `message` are read, so they are lost."},{"text":"400 with body `Bad Request`","correct":false,"why":"The status 400 lives on the discarded object; the new Error has no status, so 500 is used."},{"text":"No response: the default `app.onerror` throws a TypeError for non-errors and the request hangs","correct":false,"why":"`ctx.onerror` wraps the value first and emits the wrapped Error, so `app.onerror` gets a real Error and the response is still written."}],"explanation":"Non-Error throws are normalised in `ctx.onerror` into a fresh Error whose message is the JSON of the value; status and expose are lost, so the client sees a generic 500.","sources":[{"path":"lib/context.js","start":112,"end":134},{"path":"lib/context.js","start":165,"end":175}]},{"id":"q12","area":"behaviour","difficulty":"medium","question":"What happens on `ctx.set('Content-Type', ['application/json', 'text/plain'])`?","options":[{"text":"It throws an assertion error","correct":true,"why":"`normalizeHeader` asserts `value.length === 1` for arrays given to `Content-Type` or `Content-Length`."},{"text":"Only the first value is used","correct":false,"why":"The first element is taken only after the assertion that the array has exactly one value passes."},{"text":"Both are sent, as two Content-Type lines","correct":false,"why":"Multi-value arrays are passed through for other headers, but Content-Type and Content-Length are singletons."},{"text":"The values are joined with a comma","correct":false,"why":"No joining happens; a two-element array fails the assertion."}],"explanation":"`response.set` normalises headers: Content-Type and Content-Length may be given as a one-element array, but more than one value is rejected with an assertion.","sources":[{"path":"lib/response.js","start":60,"end":71},{"path":"lib/response.js","start":606,"end":616}]},{"id":"q13","area":"behaviour","difficulty":"hard","question":"On a GET whose `If-None-Match` matches, a middleware sets `ctx.set('ETag', etag)` and then checks `if (ctx.fresh) { ctx.status = 304; return }` before setting any status or body. What does `ctx.fresh` return?","options":[{"text":"`false`, because the status is still the default 404 and only 2xx or 304 are checked","correct":true,"why":"`fresh` reads `this.ctx.status` and returns false unless it is 2xx or 304; nothing has changed the initial 404 yet."},{"text":"`true`, because the ETag matches `If-None-Match`","correct":false,"why":"The header comparison runs only after the status check, which 404 fails."},{"text":"`false`, because freshness is only checked for HEAD requests","correct":false,"why":"Both GET and HEAD pass the method check."},{"text":"It throws, because `fresh` needs a body to be set first","correct":false,"why":"`fresh` never reads the body; it only checks method, status and headers."}],"explanation":"Because `handleRequest` starts every response at 404, a freshness check must come after setting a 2xx status (for example by assigning the body), or `ctx.fresh` is always false.","sources":[{"path":"lib/request.js","start":329,"end":342},{"path":"lib/application.js","start":219,"end":221}]},{"id":"q14","area":"risks","difficulty":"hard","question":"The app sets `proxy: true` and leaves `maxIpsCount` at its default. It sits behind one proxy that appends the peer address, so a client that sends `X-Forwarded-For: 1.2.3.4` arrives as `X-Forwarded-For: 1.2.3.4, 203.0.113.7`. What is `ctx.ip`?","options":[{"text":"`1.2.3.4`","correct":true,"why":"`ip` is `ips[0]`, and with `maxIpsCount` 0 the whole header list is kept, so the first, client-supplied entry wins."},{"text":"`203.0.113.7`","correct":false,"why":"That would need `maxIpsCount: 1`, which applies `slice(-1)`; by default no trimming happens."},{"text":"The socket's remote address","correct":false,"why":"`socket.remoteAddress` is only the fallback when the forwarded list is empty."},{"text":"`1.2.3.4, 203.0.113.7`","correct":false,"why":"The header is split into a list and `ip` returns a single entry, `ips[0]`."}],"explanation":"With `proxy: true` and the default `maxIpsCount: 0`, Koa trusts the whole forwarded chain, so `ctx.ip` is its first entry, which the client controls. Setting `maxIpsCount` to the number of trusted proxies (here 1) keeps only the entries they added and makes `ctx.ip` `203.0.113.7`.","sources":[{"path":"lib/request.js","start":460,"end":486},{"path":"lib/application.js","start":95,"end":99}]},{"id":"q15","area":"purpose","difficulty":"easy","question":"A newcomer expects Koa to work like a batteries-included framework. What does the project say it ships in its core?","options":[{"text":"Only features common to nearly all HTTP servers, such as content negotiation and redirection, with no middleware bundled","correct":true,"why":"The Readme lists content negotiation, normalising Node inconsistencies and redirection as core, and states Koa is not bundled with any middleware."},{"text":"A router and a body parser in core, but no template engine","correct":false,"why":"The Readme says Koa is not bundled with any middleware, and no router or body parser appears in the runtime dependencies."},{"text":"A curated set of official middleware installed as runtime dependencies","correct":false,"why":"The dependencies are low-level helpers (accepts, cookies, statuses, ...), not middleware; the Readme says none is bundled."},{"text":"Just a thin wrapper over `http.createServer`; redirects and content negotiation come from separate packages","correct":false,"why":"Content negotiation and redirection are named as part of the core, and `ctx.redirect` / `ctx.accepts` are implemented in lib."}],"explanation":"Koa keeps a small core with features almost every HTTP server needs (negotiation, redirection, normalisation of Node quirks) and deliberately bundles no middleware.","sources":[{"path":"Readme.md","start":11,"end":16},{"path":"package.json","start":39,"end":58}]},{"id":"q16","area":"purpose","difficulty":"medium","question":"A team upgrading to Koa v3 still has old generator middleware wrapped with `koa-convert`. What does Koa v3 accept as middleware?","options":[{"text":"Async functions or plain functions returning the `next()` promise; generators are gone","correct":true,"why":"The Readme lists async and common (promise-returning) functions, and both the Readme and the migration guide say the old generator signature was removed in v3."},{"text":"Async functions and generators; generator middleware still runs but logs a deprecation warning","correct":false,"why":"The v3 migration guide says generator middleware support has been removed, not deprecated."},{"text":"Only `async` functions; `app.use` rejects plain functions even when they return a promise","correct":false,"why":"`app.use` only checks `typeof fn !== 'function'`, and the Readme shows a common function returning `next().then(...)`."},{"text":"Any value at all; `app.use` silently wraps non-functions in a no-op middleware","correct":false,"why":"`app.use` throws `TypeError('middleware must be a function!')` for non-functions."}],"explanation":"v3 middleware is `(ctx, next)` returning a promise, either as an async function or a plain function; the v1 generator signature (used through koa-convert) was removed.","sources":[{"path":"Readme.md","start":45,"end":84},{"path":"docs/migration-v2-to-v3.md","start":9,"end":13},{"path":"lib/application.js","start":173,"end":178}]},{"id":"q17","area":"purpose","difficulty":"medium","question":"Why does Koa give middleware `ctx.request` and `ctx.response` objects instead of adding its helpers onto Node's `IncomingMessage` and `ServerResponse`?","options":[{"text":"Delegating rather than extending gives a cleaner interface and fewer conflicts between middleware and with Node itself","correct":true,"why":"The Readme states this pattern reduces conflicts between middleware and with Node, and gives better stream handling."},{"text":"Node's request and response objects are frozen, so they cannot be extended","correct":false,"why":"Nothing says they are frozen; the Readme gives design reasons, and Koa itself sets fields like `res.statusCode` on them."},{"text":"So that the raw Node objects are hidden and cannot be reached from middleware","correct":false,"why":"The Readme says `IncomingMessage` and `ServerResponse` stay reachable as `ctx.req` and `ctx.res`."},{"text":"Because Koa only supports HTTP/2, whose objects differ from the HTTP/1 ones","correct":false,"why":"Koa handles both; for example `response.message` and `request.host` have HTTP/2-specific branches beside the HTTP/1 path."}],"explanation":"Koa's Request/Response wrap and delegate to Node's objects instead of extending them; the raw objects remain available as `ctx.req` and `ctx.res`.","sources":[{"path":"Readme.md","start":88,"end":123}]},{"id":"q18","area":"architecture","difficulty":"medium","question":"Where does the `ctx` object a middleware receives come from?","options":[{"text":"A fresh object per request via `Object.create(app.context)`, with request/response made likewise","correct":true,"why":"`createContext` does `Object.create(this.context)`, `Object.create(this.request)` and `Object.create(this.response)` for every request."},{"text":"One `ctx` per application, reused for every request and reset at the start of `handleRequest`","correct":false,"why":"The callback calls `this.createContext(req, res)` for each request; nothing resets a shared object."},{"text":"An instance of a `Context` class, constructed with `new Context(req, res)` for each request","correct":false,"why":"`lib/context.js` exports a plain prototype object, and contexts are built with `Object.create`, not a class."},{"text":"Node's `IncomingMessage` for the request, with Koa's helper methods copied onto it","correct":false,"why":"The Node request is only stored as `ctx.req`; `ctx` is a separate object inheriting from `app.context`."}],"explanation":"The app holds prototypes (`app.context`, `app.request`, `app.response`) made in the constructor; each request gets fresh objects inheriting from them via `createContext`.","sources":[{"path":"lib/application.js","start":103,"end":106},{"path":"lib/application.js","start":193,"end":197},{"path":"lib/application.js","start":241,"end":257}]},{"id":"q19","area":"architecture","difficulty":"medium","question":"In a middleware, what does reading `ctx.length` return?","options":[{"text":"The response length: the `Content-Length` being sent, or one computed from the response body","correct":true,"why":"`length` is delegated with `.access('length')` to `response`, whose getter reads Content-Length or computes it from the body."},{"text":"The request's `Content-Length` header parsed as a number","correct":false,"why":"That is `ctx.request.length`; the request delegation list does not include `length`."},{"text":"`undefined`, because `length` is not delegated and only exists on `ctx.request`/`ctx.response`","correct":false,"why":"The response delegation includes `.access('length')`, so `ctx.length` is defined."},{"text":"The number of middleware functions still to run","correct":false,"why":"The context has no such property; `length` is delegated to the response."}],"explanation":"`lib/context.js` uses `delegates` to forward chosen members: `length` (with `status`, `body`, `type`...) goes to the response, so request-side length must be read as `ctx.request.length`.","sources":[{"path":"lib/context.js","start":209,"end":262},{"path":"lib/response.js","start":306,"end":332},{"path":"lib/request.js","start":403,"end":408}]},{"id":"q20","area":"architecture","difficulty":"hard","question":"A project wants to replace how Koa chains middleware (for example with instrumentation around each step). Where does Koa let it plug that in, and when is it applied?","options":[{"text":"A `compose` constructor option; `callback()` applies it once and reuses the result per request","correct":true,"why":"The constructor sets `this.compose = options.compose || compose`, and `callback()` computes `fn = this.compose(this.middleware)` outside the per-request handler."},{"text":"A `compose` constructor option; Koa calls it again on every request with the middleware array","correct":false,"why":"`this.compose(this.middleware)` runs in `callback()`, before the `handleRequest` closure, not per request."},{"text":"Override `app.use`, because `use` composes each new middleware into the chain as it is added","correct":false,"why":"`use` only validates and pushes onto `this.middleware`; composition happens in `callback()`."},{"text":"Assign a function to `app.middleware`, which Koa then calls instead of iterating the array","correct":false,"why":"`app.middleware` is the array handed to `this.compose`; Koa never calls it as a function."}],"explanation":"Composition is pluggable through `options.compose` (koa-compose by default) and happens once in `callback()`; `use()` only collects functions.","sources":[{"path":"lib/application.js","start":99,"end":103},{"path":"lib/application.js","start":173,"end":204}]},{"id":"q21","area":"architecture","difficulty":"medium","question":"Two Koa apps run in one process. Code does `app1.context.msg = 'hello'`. What do the two apps' middleware see?","options":[{"text":"`ctx.msg` is `'hello'` in app1's requests and `undefined` in app2's","correct":true,"why":"Each app's `context` is its own `Object.create(context)`, and each ctx inherits from its app's `context`; the test asserts exactly this."},{"text":"Both apps see `'hello'`, since they share the same context module","correct":false,"why":"The property is set on app1's own prototype object, not on the shared `lib/context.js` object; app2's test expects `undefined`."},{"text":"app1 sees it only for requests after `callback()` is called again","correct":false,"why":"Each ctx is `Object.create(this.context)`, so the lookup goes through the prototype at access time; no re-copy is needed."},{"text":"Neither app sees it; `ctx` only exposes properties defined in `lib/context.js`","correct":false,"why":"ctx inherits from `app.context`, so properties added there are visible, as the 'should merge properties' test shows."}],"explanation":"`app.context` is a per-app prototype layered over the shared context module, so extending it affects only that app's contexts.","sources":[{"path":"lib/application.js","start":104,"end":106},{"path":"lib/application.js","start":241,"end":243},{"path":"tests/unit/application/context.test.js","start":8,"end":33}]},{"id":"q22","area":"architecture","difficulty":"hard","question":"`request.fresh` needs the response status and response headers. How does the Koa request object reach them?","options":[{"text":"`createContext` sets `request.ctx` and `request.response`, and `fresh` reads through them","correct":true,"why":"`createContext` sets `request.ctx`, `request.response` and `response.request`; `fresh` uses `this.ctx.status` and `this.response.header`."},{"text":"It reads Node's `res` directly, because the Koa request never references the Koa response","correct":false,"why":"`createContext` sets `request.response = response`, and `fresh` uses `this.response.header`."},{"text":"The response copies its status and headers onto the request object whenever they change","correct":false,"why":"No such copying exists; the request reads them through links set in `createContext`."},{"text":"Through a module-level global that holds the current request/response pair being handled","correct":false,"why":"No global is used; the objects are cross-linked per request in `createContext`."}],"explanation":"Per request, `createContext` wires `app`, `req`, `res`, `ctx` and request\u003c->response references onto all three objects, so each wrapper can read the other.","sources":[{"path":"lib/application.js","start":248,"end":256},{"path":"lib/request.js","start":329,"end":342}]},{"id":"q23","area":"architecture","difficulty":"medium","question":"A service function deep in the call stack has no `ctx` argument and calls `app.currentContext`. When does it get the current request's context?","options":[{"text":"Only if the app was built with the `asyncLocalStorage` option, which runs each request in `ctxStorage.run`","correct":true,"why":"`ctxStorage` is only created when `options.asyncLocalStorage` is set; `currentContext` returns `ctxStorage.getStore()`, else `undefined`."},{"text":"Always, because Koa stores the most recently created ctx on the app instance for later lookup","correct":false,"why":"`currentContext` returns something only if `this.ctxStorage` exists; no 'last ctx' is stored."},{"text":"Only when `NODE_ENV` is `development`, where Koa keeps extra debugging state for each request","correct":false,"why":"`env` is not involved; only the `asyncLocalStorage` option enables `ctxStorage`."},{"text":"Only inside the first middleware and before any `await`, since the context is lost after an async hop","correct":false,"why":"The test checks `app.currentContext` after `setTimeout` and `setImmediate` too, since the whole request runs inside `ctxStorage.run`."}],"explanation":"AsyncLocalStorage support is opt-in; when on, `callback()` wraps `handleRequest` in `ctxStorage.run(ctx, ...)`, so `currentContext` resolves across async hops.","sources":[{"path":"lib/application.js","start":112,"end":121},{"path":"lib/application.js","start":193,"end":211},{"path":"tests/unit/application/currentContext.test.js","start":11,"end":37}]},{"id":"q24","area":"stack","difficulty":"medium","question":"What are the `keys` passed in Koa's constructor options used for?","options":[{"text":"They become `app.keys`, which `ctx.cookies` passes to `cookies` to sign cookies","correct":true,"why":"The constructor stores `options.keys` as `this.keys`; `ctx.cookies` creates `new Cookies(req, res, { keys: this.app.keys, ... })`."},{"text":"They are used to sign the ETags that Koa generates for response bodies","correct":false,"why":"The `etag` setter only quotes the given value; keys are passed only to `Cookies`."},{"text":"They are the secret for the encrypted session store that Koa has built in","correct":false,"why":"Koa has no session store; keys are only used for `ctx.cookies`."},{"text":"They list which proxy headers Koa trusts when the `proxy` option is on","correct":false,"why":"Proxy trust uses `proxy`, `proxyIpHeader` and `maxIpsCount`, not `keys`."}],"explanation":"`app.keys` feeds the `cookies` dependency; `ctx.cookies` is created lazily with those keys and `secure` set from `request.secure`.","sources":[{"path":"lib/application.js","start":95,"end":102},{"path":"lib/context.js","start":178,"end":190}]},{"id":"q25","area":"stack","difficulty":"medium","question":"An app does `import Koa from 'koa'` while another does `require('koa')`. How is the ESM entry produced?","options":[{"text":"A `gen-esm-wrapper` build of the CommonJS source; its default is the class `require` returns","correct":true,"why":"`exports` maps `import` to `./dist/koa.mjs`, `build` runs `gen-esm-wrapper`, `prepare` runs build, and a test asserts the ESM default equals the required module."},{"text":"The source is written in ESM, and `require` loads a CommonJS build that is generated in `dist/`","correct":false,"why":"`require` maps to `./lib/application.js`, which is CommonJS (`'use strict'`, `module.exports`)."},{"text":"It is not supported: `import` fails, and ESM users must load Koa through `createRequire`","correct":false,"why":"`exports` has an `import` condition pointing to `dist/koa.mjs`, and a test loads Koa with `import()`."},{"text":"`dist/koa.mjs` is a separate hand-written ESM implementation, so the two entries can differ","correct":false,"why":"It is a generated wrapper; the test checks `exported.default === required` and equal property names."}],"explanation":"Koa is written in CommonJS and ships a generated ESM wrapper; `static get default` also makes `require('koa').default` work for TS/bundler interop.","sources":[{"path":"package.json","start":5,"end":26},{"path":"tests/unit/exports.test.js","start":4,"end":36},{"path":"lib/application.js","start":282,"end":289}]},{"id":"q26","area":"stack","difficulty":"easy","question":"Which tools does the project use to run tests, measure coverage and lint?","options":[{"text":"Node's built-in runner (`node --test`) with supertest, `c8` and `standard`","correct":true,"why":"`test` is `node --test`, `test:coverage` wraps it with `c8`, `lint` is `standard`, and tests import `node:test` and `supertest`."},{"text":"Mocha with chai for tests, `nyc` for coverage, and ESLint plus Prettier","correct":false,"why":"None of those are in devDependencies; tests use `node:test` and `node:assert/strict`."},{"text":"Jest for both tests and coverage, with `standard` for linting the code","correct":false,"why":"Jest is not a dependency; `npm test` runs `node --test` and coverage comes from `c8`."},{"text":"AVA for tests with `c8` for coverage, and `xo` for linting the code","correct":false,"why":"The runner is `node --test` and the linter is `standard`."}],"explanation":"The scripts in package.json define the tooling: `node --test`, `c8`, `standard` (plus `snazzy` for pretty output) and supertest for HTTP tests.","sources":[{"path":"package.json","start":17,"end":27},{"path":"package.json","start":59,"end":67},{"path":"tests/unit/application/context.test.js","start":3,"end":6}]},{"id":"q27","area":"conventions","difficulty":"hard","question":"A pull request passes all tests but breaks `standard` linting. In the Node.js CI workflow's build matrix, which leg fails?","options":[{"text":"Only the Node 26.x leg, since lint runs only there","correct":true,"why":"`npm run lint` has `if: matrix.node-version == '26.x'`; 22.x and 24.x only run `npm test`."},{"text":"All three legs (22.x, 24.x, 26.x), since each runs lint before tests","correct":false,"why":"22.x and 24.x run only `npm test`; lint is limited to 26.x."},{"text":"Only the Node 18 leg, the minimum in `engines`","correct":false,"why":"The matrix is 22.x, 24.x and 26.x; Node 18 is not tested in CI."},{"text":"None; lint is only a local pre-commit hook","correct":false,"why":"The workflow runs `npm run lint` as a CI step on 26.x."}],"explanation":"On 26.x the build leg runs the benchmark smoke test, lint and tests with coverage (uploaded to Codecov); the other versions run only `npm test`.","sources":[{"path":".github/workflows/node.js.yml","start":16,"end":43}]},{"id":"q28","area":"conventions","difficulty":"medium","question":"A team wants all errors returned as JSON instead of Koa's plain-text error responses. Where do Koa's docs say to put that handler?","options":[{"text":"In a try/catch middleware registered first, around `await next()`, setting status and body","correct":true,"why":"The error-handling doc describes the default handler as a try/catch at the very beginning, and says to replace it with your own try/catch at the beginning."},{"text":"In an `app.on('error')` listener that sets `ctx.body` to a JSON object for the failed request","correct":false,"why":"`ctx.onerror` emits 'error' and then, if headers are not sent, clears headers, forces type `text` and ends the response with its own message."},{"text":"In a try/catch middleware registered last in the chain, after all the route handling middleware","correct":false,"why":"Errors propagate upstream through `await next()`; the last middleware has nothing downstream, so it would not catch errors from the others."},{"text":"Through an `errorHandler` option passed to the Koa constructor when the app is created","correct":false,"why":"The constructor options are env, keys, proxy, subdomainOffset, proxyIpHeader, maxIpsCount, compose and asyncLocalStorage; there is no error handler option."}],"explanation":"Errors bubble up through `await next()`, so a try/catch middleware placed first catches them all; the 'error' event is for logging, and the default `ctx.onerror` writes its own text response afterwards.","sources":[{"path":"docs/error-handling.md","start":19,"end":49},{"path":"lib/context.js","start":128,"end":175},{"path":"lib/application.js","start":78,"end":92}]}]}</script>
+<script>
+(() => {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("dockify-data").textContent);
+  const META = DATA.meta || {};
+  const ALL = DATA.questions || [];
+  const AREAS = ["purpose", "architecture", "flows", "behaviour", "stack", "conventions", "risks"];
+  const PASS = 0.72;
+
+  const I18N = {
+    en: {
+      start: "Start", practice: "Practice", practiceHint: "See the answer and explanation after each question.",
+      exam: "Exam", examHint: "No feedback until the end, like a certification exam.",
+      questions: "questions", project: "Project", commit: "Commit", generated: "Generated", model: "Model",
+      size: "Test", quick: "Quick", cert: "Certification", resume: "Resume attempt", question: "Question",
+      of: "of", prev: "Previous", next: "Next", check: "Check", finish: "Finish exam", flag: "Flag for review",
+      flagged: "Flagged", overview: "All questions", correct: "Correct", incorrect: "Incorrect",
+      sources: "Check it in the code:", results: "Results", pass: "Passed", fail: "Not passed yet",
+      passHint: "Pass mark: 72%", area: "Area", score: "Score", reviewWrong: "Retry wrong answers",
+      restart: "New attempt", yourAnswer: "Your answer", rightAnswer: "Correct answer", unanswered: "Not answered",
+      confirmFinish: "Some questions are not answered. Finish anyway?", dirty: "uncommitted changes",
+      difficulty: { easy: "easy", medium: "medium", hard: "hard" },
+      areas: { purpose: "Purpose & domain", architecture: "Architecture", flows: "Flows", behaviour: "Behaviour",
+        stack: "Stack", conventions: "Conventions", risks: "Risks & delicate areas" },
+      keys: "Keys: 1–5 answer · Enter check/next · ← → move · F flag",
+    },
+    es: {
+      start: "Empezar", practice: "Práctica", practiceHint: "Ves la respuesta y la explicación tras cada pregunta.",
+      exam: "Examen", examHint: "Sin correcciones hasta el final, como en una certificación.",
+      questions: "preguntas", project: "Proyecto", commit: "Commit", generated: "Generado", model: "Modelo",
+      size: "Test", quick: "Rápido", cert: "Certificación", resume: "Continuar intento", question: "Pregunta",
+      of: "de", prev: "Anterior", next: "Siguiente", check: "Comprobar", finish: "Terminar examen",
+      flag: "Marcar para revisar", flagged: "Marcada", overview: "Todas las preguntas", correct: "Correcta",
+      incorrect: "Incorrecta", sources: "Compruébalo en el código:", results: "Resultados", pass: "Aprobado",
+      fail: "Todavía no aprobado", passHint: "Nota para aprobar: 72 %", area: "Área", score: "Nota",
+      reviewWrong: "Repetir las falladas", restart: "Nuevo intento", yourAnswer: "Tu respuesta",
+      rightAnswer: "Respuesta correcta", unanswered: "Sin responder",
+      confirmFinish: "Hay preguntas sin responder. ¿Terminar igualmente?", dirty: "cambios sin commit",
+      difficulty: { easy: "fácil", medium: "media", hard: "difícil" },
+      areas: { purpose: "Propósito y dominio", architecture: "Arquitectura", flows: "Flujos", behaviour: "Comportamiento",
+        stack: "Stack", conventions: "Convenciones", risks: "Riesgos y zonas delicadas" },
+      keys: "Teclas: 1–5 responder · Enter comprobar/siguiente · ← → moverse · F marcar",
+    },
+  };
+  const T = I18N[META.language] || I18N.en;
+  document.documentElement.lang = I18N[META.language] ? META.language : "en";
+
+  const KEY = `dockify:${META.project}:${META.commit || ""}:${META.generatedAt || ""}`;
+  const app = document.getElementById("app");
+  const clock = document.getElementById("clock");
+  document.getElementById("title").textContent = `Dockify · ${META.project || ""}`;
+  document.title = `Dockify · ${META.project || ""}`;
+
+  let state = load();
+  let timer;
+
+  // ---------- state ----------
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+  }
+  function shuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function newAttempt(mode, ids) {
+    const pool = ids ? ALL.filter((q) => ids.includes(q.id)) : ALL;
+    state = {
+      mode,
+      order: shuffle(pool.map((q) => q.id)),
+      // Option order is shuffled per question so the correct answer is never in a fixed place.
+      optionOrder: Object.fromEntries(pool.map((q) => [q.id, shuffle(q.options.map((_, i) => i))])),
+      answers: {}, checked: {}, flagged: {}, current: 0, startedAt: Date.now(), finishedAt: null,
+    };
+    save();
+    renderQuestion();
+  }
+  const byId = (id) => ALL.find((q) => q.id === id);
+  const isCorrect = (q, answer) => answer !== undefined && q.options[answer] && q.options[answer].correct === true;
+
+  // ---------- small DOM helpers ----------
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) if (c !== undefined && c !== null && c !== false) node.append(c instanceof Node ? c : String(c));
+    return node;
+  }
+  /** Text with `inline code` and ```fenced``` blocks, rendered without innerHTML. */
+  function rich(text) {
+    const frag = document.createDocumentFragment();
+    String(text || "").split(/```[\w-]*\n?([\s\S]*?)```/g).forEach((part, i) => {
+      if (i % 2 === 1) { frag.append(el("pre", null, el("code", null, part.replace(/\n$/, "")))); return; }
+      part.split(/`([^`\n]+)`/g).forEach((piece, j) => frag.append(j % 2 === 1 ? el("code", null, piece) : piece));
+    });
+    return frag;
+  }
+  function sourceList(q) {
+    const items = (q.sources || []).map((s) => {
+      const label = `${s.path}:${s.start}${s.end && s.end !== s.start ? `-${s.end}` : ""}`;
+      if (META.remote && META.commit && /^https:\/\//.test(META.remote)) {
+        const href = `${META.remote}/blob/${META.commit}/${s.path.split("/").map(encodeURIComponent).join("/")}#L${s.start}${s.end && s.end !== s.start ? `-L${s.end}` : ""}`;
+        return el("a", { href, target: "_blank", rel: "noopener noreferrer" }, label);
+      }
+      return el("span", null, label);
+    });
+    return el("div", { class: "sources" }, T.sources, " ", items.flatMap((n, i) => (i ? [", ", n] : [n])));
+  }
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(r).padStart(2, "0")}`;
+  }
+  function tick() {
+    clearInterval(timer);
+    if (!state || state.finishedAt) { clock.textContent = ""; return; }
+    const update = () => { clock.textContent = fmtTime(Date.now() - state.startedAt); };
+    update();
+    timer = setInterval(update, 1000);
+  }
+
+  /** Replaces the app content, skipping empty slots (null would render as text). */
+  const show = (...nodes) => app.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false));
+
+  // ---------- views ----------
+  function renderStart() {
+    tick();
+    const modeName = META.mode === "cert" ? T.cert : T.quick;
+    const rows = [
+      [T.project, META.project], [T.size, `${modeName} · ${ALL.length} ${T.questions}`],
+      [T.commit, META.commit ? `${META.commit.slice(0, 12)}${META.branch ? ` (${META.branch})` : ""}${META.dirty ? ` · ${T.dirty}` : ""}` : "—"],
+      [T.model, `${META.model || "unknown"}${META.effort && META.effort !== "unknown" ? ` · effort ${META.effort}` : ""}`],
+      [T.generated, META.generatedAt ? new Date(META.generatedAt).toLocaleString() : "—"],
+    ];
+    const resume = state && !state.finishedAt && state.order && state.order.length;
+    show(
+      el("h2", null, META.project || "Dockify"),
+      el("dl", { class: "meta" }, rows.flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)])),
+      el("div", { class: "choices" },
+        el("button", { class: "choice", onclick: () => newAttempt("practice") }, el("strong", null, T.practice), T.practiceHint),
+        el("button", { class: "choice", onclick: () => newAttempt("exam") }, el("strong", null, T.exam), T.examHint)),
+      resume ? el("button", { class: "btn primary", onclick: () => renderQuestion() }, `${T.resume} (${Object.keys(state.answers).length}/${state.order.length})`) : null,
+      el("p", { class: "kbd" }, T.keys),
+    );
+  }
+
+  function renderQuestion() {
+    tick();
+    const total = state.order.length;
+    const id = state.order[state.current];
+    const q = byId(id);
+    const answer = state.answers[id];
+    const checked = state.mode === "practice" && state.checked[id];
+    const letters = "ABCDE";
+
+    const options = state.optionOrder[id].map((originalIndex, shown) => {
+      const opt = q.options[originalIndex];
+      const selected = answer === originalIndex;
+      let cls = "option";
+      if (checked) cls += opt.correct ? " correct" : selected ? " wrong" : "";
+      if (checked) cls += " locked";
+      return el("label", { class: cls },
+        el("input", {
+          type: "radio", name: "answer", value: originalIndex, checked: selected, disabled: checked,
+          onchange: () => { state.answers[id] = originalIndex; save(); renderQuestion(); },
+        }),
+        el("span", { class: "key" }, letters[shown]),
+        el("span", { class: "body" }, rich(opt.text), checked ? el("span", { class: "why" }, rich(opt.why)) : null));
+    });
+
+    const feedback = checked
+      ? el("div", { class: `feedback ${isCorrect(q, answer) ? "ok" : "bad"}` },
+          el("h3", null, isCorrect(q, answer) ? T.correct : T.incorrect),
+          el("div", null, rich(q.explanation)), sourceList(q))
+      : null;
+
+    const last = state.current === total - 1;
+    const primary = state.mode === "practice" && !checked
+      ? el("button", { class: "btn primary", disabled: answer === undefined, onclick: check }, T.check)
+      : last
+        ? el("button", { class: "btn primary", onclick: finish }, state.mode === "exam" ? T.finish : T.results)
+        : el("button", { class: "btn primary", onclick: () => go(1) }, T.next);
+
+    show(
+      el("div", { class: "bar" },
+        el("span", { class: "muted" }, `${T.question} ${state.current + 1} ${T.of} ${total}`),
+        el("span", { class: "tags" }, el("span", { class: "tag" }, T.areas[q.area] || q.area), el("span", { class: "tag" }, T.difficulty[q.difficulty] || q.difficulty))),
+      el("div", { class: "progress", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": Object.keys(state.answers).length },
+        el("div", { style: `width:${(Object.keys(state.answers).length / total) * 100}%` })),
+      el("p", { class: "question", id: "q-text" }, rich(q.question)),
+      el("fieldset", { class: "options", "aria-labelledby": "q-text" }, options),
+      feedback,
+      el("div", { class: "actions" },
+        el("div", { class: "group" },
+          el("button", { class: "btn", disabled: state.current === 0, onclick: () => go(-1) }, T.prev),
+          el("button", { class: "btn flag", "aria-pressed": state.flagged[id] ? "true" : "false", onclick: toggleFlag }, state.flagged[id] ? T.flagged : T.flag)),
+        el("div", { class: "group" }, state.mode === "exam" && !last ? el("button", { class: "btn", onclick: finish }, T.finish) : null, primary)),
+      overview(),
+    );
+  }
+
+  function overview() {
+    const cells = state.order.map((id, i) => {
+      const q = byId(id);
+      let cls = "cell";
+      if (state.answers[id] !== undefined) cls += " answered";
+      if (state.mode === "practice" && state.checked[id]) cls += isCorrect(q, state.answers[id]) ? " ok" : " bad";
+      if (state.flagged[id]) cls += " flagged";
+      if (i === state.current) cls += " current";
+      return el("button", { class: cls, "aria-label": `${T.question} ${i + 1}`, onclick: () => { state.current = i; save(); renderQuestion(); } }, i + 1);
+    });
+    const details = el("details", { class: "grid" }, el("summary", null, T.overview), el("div", { class: "cells" }, cells));
+    if (sessionStorage.getItem("dockify-grid") === "open") details.open = true;
+    details.addEventListener("toggle", () => sessionStorage.setItem("dockify-grid", details.open ? "open" : ""));
+    return details;
+  }
+
+  function go(step) {
+    state.current = Math.min(state.order.length - 1, Math.max(0, state.current + step));
+    save();
+    renderQuestion();
+    window.scrollTo({ top: 0 });
+  }
+  function check() {
+    const id = state.order[state.current];
+    if (state.answers[id] === undefined) return;
+    state.checked[id] = true;
+    save();
+    renderQuestion();
+  }
+  function toggleFlag() {
+    const id = state.order[state.current];
+    state.flagged[id] = !state.flagged[id];
+    save();
+    renderQuestion();
+  }
+  function finish() {
+    const unanswered = state.order.filter((id) => state.answers[id] === undefined).length;
+    if (unanswered > 0 && !confirm(T.confirmFinish)) return;
+    state.finishedAt = Date.now();
+    save();
+    renderResults();
+  }
+
+  function renderResults() {
+    tick();
+    const qs = state.order.map(byId);
+    const right = qs.filter((q) => isCorrect(q, state.answers[q.id]));
+    const pct = qs.length ? right.length / qs.length : 0;
+    const wrongIds = qs.filter((q) => !isCorrect(q, state.answers[q.id])).map((q) => q.id);
+
+    const rows = AREAS.map((area) => {
+      const inArea = qs.filter((q) => q.area === area);
+      if (inArea.length === 0) return null;
+      const ok = inArea.filter((q) => isCorrect(q, state.answers[q.id])).length;
+      const p = ok / inArea.length;
+      return el("tr", null,
+        el("td", null, T.areas[area] || area),
+        el("td", null, `${ok}/${inArea.length}`),
+        el("td", { style: "width:40%" }, el("div", { class: "meter" }, el("div", { style: `width:${p * 100}%;background:${p >= PASS ? "var(--ok)" : "var(--bad)"}` }))));
+    });
+
+    const review = qs
+      .slice()
+      .sort((a, b) => Number(isCorrect(a, state.answers[a.id])) - Number(isCorrect(b, state.answers[b.id])))
+      .map((q) => {
+        const answer = state.answers[q.id];
+        const ok = isCorrect(q, answer);
+        const right = q.options.find((o) => o.correct);
+        return el("article", { class: ok ? "ok" : "bad" },
+          el("div", { class: "tags" }, el("span", { class: "tag" }, T.areas[q.area] || q.area), el("span", { class: "tag" }, ok ? T.correct : T.incorrect)),
+          el("p", { class: "question" }, rich(q.question)),
+          ok ? null : el("p", null, el("strong", null, `${T.yourAnswer}: `), answer === undefined ? T.unanswered : rich(q.options[answer].text)),
+          el("p", null, el("strong", null, `${T.rightAnswer}: `), rich(right ? right.text : "")),
+          el("p", { class: "muted" }, rich(q.explanation)),
+          sourceList(q));
+      });
+
+    show(
+      el("h2", null, T.results),
+      el("div", { class: "score" }, `${Math.round(pct * 100)} %`),
+      el("div", { class: `verdict ${pct >= PASS ? "pass" : "fail"}` }, `${pct >= PASS ? T.pass : T.fail} · ${right.length}/${qs.length} · ${fmtTime((state.finishedAt || Date.now()) - state.startedAt)}`),
+      el("p", { class: "muted" }, T.passHint),
+      el("table", null, el("thead", null, el("tr", null, el("th", null, T.area), el("th", null, T.score), el("th", null, ""))), el("tbody", null, rows)),
+      el("div", { class: "actions" },
+        el("div", { class: "group" }, wrongIds.length ? el("button", { class: "btn primary", onclick: () => newAttempt(state.mode, wrongIds) }, `${T.reviewWrong} (${wrongIds.length})`) : null),
+        el("div", { class: "group" }, el("button", { class: "btn", onclick: () => { state = null; save(); renderStart(); } }, T.restart))),
+      el("section", { class: "review" }, review),
+    );
+  }
+
+  // ---------- keyboard ----------
+  document.addEventListener("keydown", (e) => {
+    if (!state || state.finishedAt || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!app.querySelector(".options")) return;
+    const id = state.order[state.current];
+    if (/^[1-5]$/.test(e.key)) {
+      const order = state.optionOrder[id];
+      const idx = order[Number(e.key) - 1];
+      if (idx === undefined || (state.mode === "practice" && state.checked[id])) return;
+      state.answers[id] = idx; save(); renderQuestion();
+    } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      if (state.mode === "practice" && !state.checked[id]) check();
+      else if (state.current < state.order.length - 1) go(1);
+    } else if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+    else if (e.key.toLowerCase() === "f") toggleFlag();
+  });
+
+  if (state && state.finishedAt) renderResults();
+  else renderStart();
+})();
+</script>
+</body>
+</html>
