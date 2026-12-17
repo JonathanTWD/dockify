@@ -83,5 +83,8 @@ Reviewers return, per question file, a JSON list:
 [{ "file": "flows.json", "index": 3, "verdict": "reject", "reasons": ["`retry` is called twice: option B is also correct (src/jobs/run.ts:40-52)"] }]
 ```
 
+Read each cited range with some lines around it; open more only when the question needs it. Make
+reasons precise enough that a fix needs no new research: quote the lines and say what to change.
+
 Accept good questions without reasons. Do not reject for style alone; reject for correctness, ambiguity,
 trivia or giveaways.

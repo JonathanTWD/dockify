@@ -44,6 +44,10 @@ The test lands in `.dockify/quiz-<mode>-<date>.html`. Open it in any browser. `.
 **The model matters.** Questions are only as good as the model and reasoning effort that write and review
 them; both are printed on the test's first screen. Use your strongest model for cert tests.
 
+**Cost.** Each run starts several subagents that read your code. Expect roughly 0.8M tokens for a quick
+test on a small project and about twice that for cert, part of it on a cheaper model (Researchers and
+Reviewers run on Sonnet when you are on Opus). Larger projects cost more.
+
 ## How it works
 
 ```
@@ -64,7 +68,8 @@ scan.mjs ──► Researchers ──► Teacher ──► Examiners ──► v
   - Researchers map the project.
   - The main agent plans the objectives per area.
   - Examiners write questions from the code.
-  - Independent Reviewers reject anything the code does not prove. Rejected questions get at most two
+  - Independent Reviewers, on a different model, reject anything the code does not prove. The main
+    agent fixes small problems itself and a fresh Examiner rewrites the rest; questions get at most two
     rounds of fixes before they are dropped.
 
 The quality rules live in [`skills/dockify/reference/question-guide.md`](skills/dockify/reference/question-guide.md).
