@@ -15,7 +15,14 @@ Every answer is checked against the code and links to the `file:lines` that prov
 
 ## Install
 
-Copy (or symlink) `skills/dockify` into your skills folder:
+As a Claude Code plugin:
+
+```
+/plugin marketplace add JonathanTWD/dockify
+/plugin install dockify@dockify
+```
+
+Or copy (or symlink) `skills/dockify` into your skills folder:
 
 ```bash
 # for every project
@@ -24,8 +31,7 @@ cp -r skills/dockify ~/.claude/skills/
 cp -r skills/dockify <project>/.claude/skills/
 ```
 
-The repo is also laid out as a Claude Code plugin (`.claude-plugin/plugin.json`), so it can be added
-from a plugin marketplace. Requirements: Node 18+ and git.
+Requirements: Node 18+ and git.
 
 ## Use
 
