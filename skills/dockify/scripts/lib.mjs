@@ -13,8 +13,9 @@ export const MODES = {
 };
 
 // Never read into a prompt: secrets, keys, credentials. Checked on every path, at scan and validate time.
+// Errs on the safe side: any file whose name mentions "secret" or "credential" is skipped, even code.
 const SECRET =
-  /(^|\/)(\.env(\..*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|crt|cer|keystore|jks|kdbx|asc|gpg)|credentials(\..*)?|secrets?(\..*)?|.*\.tfstate(\.backup)?|service-account.*\.json)$/i;
+  /(^|\/)(\.env(\..*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.htpasswd|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|crt|cer|keystore|jks|kdbx|asc|gpg)|[^/]*(secret|credential)[^/]*|.*\.tfstate(\.backup)?|service-account.*\.json)$/i;
 const GENERATED_DIR =
   /(^|\/)(node_modules|dist|build|out|coverage|vendor|target|\.git|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|\.venv|venv|__pycache__|\.dockify|bin|obj)\//i;
 const LOCKFILE =

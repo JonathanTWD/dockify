@@ -26,7 +26,7 @@ const good = () => ({
 
 describe("safe file selection", () => {
   it("never selects secrets, keys or credentials", () => {
-    for (const path of [".env", "config/.env.production", "deploy/server.key", "id_ed25519", "aws/credentials", "infra/prod.tfstate"]) {
+    for (const path of [".env", "config/.env.production", "deploy/server.key", "id_ed25519", "aws/credentials", "infra/prod.tfstate", "config/prod-secrets.yaml", "client_secret.json", ".git-credentials", ".pgpass"]) {
       assert.equal(isSecret(path), true, path);
       assert.equal(isStudyable(path), false, path);
     }
